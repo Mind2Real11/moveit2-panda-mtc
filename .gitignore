@@ -1,0 +1,16 @@
+/build/
+/install/
+/log/
+.vscode/
+__pycache__/
+*.py[cod]
+
+# Upstream repositories imported by vcs.
+/src/launch_param_builder/
+/src/moveit2/
+/src/moveit2_tutorials/
+/src/moveit_resources/
+/src/moveit_task_constructor/
+/src/moveit_visual_tools/
+/src/rosparam_shortcuts/
+/src/srdfdom/
