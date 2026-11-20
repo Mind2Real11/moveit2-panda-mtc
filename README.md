@@ -1,18 +1,25 @@
 # MoveIt 2 Panda 运动规划与抓取放置
 
-这是基于 ROS 2 Humble 和 MoveIt 2 教程实现的 Panda 仿真练习。两个 C++ 节点分别演示带障碍物的运动规划，以及把抓取、搬运和放置拆成可在 RViz 中查看的阶段。
+在 ROS 2 Humble 上复现 Panda 机械臂的障碍物绕行和圆柱抓放。两个 C++ 节点分别展示单段运动规划和多阶段抓放任务，轨迹与任务结果可在 RViz 中查看。
 
-| 入口 | 实现 |
-| --- | --- |
-| [`hello_moveit`](src/hello_moveit/src/hello_moveit.cpp) | 用 `MoveGroupInterface` 设置末端目标，把障碍盒加入规划场景，并在 RViz 显示轨迹。通过 `Next` 分步触发规划和执行。 |
-| [`mtc_tutorial`](src/mtc_tutorial/src/mtc_node.cpp) | 用 MoveIt Task Constructor 生成抓取和放置位姿、求解 IK 并连接轨迹。任务包括闭合夹爪、附着并抬起圆柱、搬运、放置、撤离和回到 `ready`。 |
-| [`panda_quickstart.rviz`](panda_quickstart.rviz) | 保存 Panda 的 RViz 快速入门视图。 |
+## 技术栈与实现
 
-规划和任务编排使用 C++17、MoveIt 2 和 MTC。仿真通过 `ros2_control` 的模拟硬件执行轨迹，并向 RViz 提供关节状态反馈。
+| 职责 | 技术 | 在项目中的用途 |
+| --- | --- | --- |
+| 避障规划 | MoveIt 2、C++17、`MoveGroupInterface` | 将障碍盒写入规划场景，为 `panda_arm` 规划到目标位姿的轨迹。[避障节点](src/hello_moveit/src/hello_moveit.cpp) |
+| 抓放任务 | MoveIt Task Constructor、`ComputeIK`、`Connect` | 为候选抓放位姿求关节构型，规划去抓取位置和去放置位置的轨迹，将接近、抬升和撤离串进任务。[任务定义](src/mtc_tutorial/src/mtc_node.cpp) |
+| 仿真执行 | ROS 2 Humble、`ros2_control`、`GenericSystem` | 模拟硬件接收轨迹控制器的命令，`joint_state_broadcaster` 把模拟关节状态发布到 `/joint_states`。 |
+| 可视化与调试 | RViz 2、MoveIt Visual Tools | 用 `Next` 分步触发避障规划和执行，在任务面板中查看 MTC 各阶段的规划结果。[RViz 快速入门配置](panda_quickstart.rviz) |
+
+## 个人实践
+
+- **复现避障流程。** 在 RViz 中观察障碍盒和末端轨迹。保留两次 `Next`，第一次请求规划，第二次执行成功生成的轨迹，方便在运动前查看规划结果。
+- **集成抓放并适配 Humble。** 把抓取、搬运和放置接入同一任务节点。根据工作空间使用的 MoveIt 版本调整头文件及构建依赖，并用 `setIKFrame()` 指定接近运动的夹爪参考系。放置阶段复用物体附着后的状态，求出放置目标对应的关节构型。[抓放启动文件](src/mtc_tutorial/launch/pick_place_demo.launch.py)
+- **排查构建卡顿。** 全量并行构建出现卡顿后，将包和包内编译都限制为串行，并记录按包增量构建的命令。本地日志记录了 `hello_moveit` 和 `mtc_tutorial` 的构建成功结果。
 
 ## 低内存构建
 
-环境为 Ubuntu 22.04 和 ROS 2 Humble。安装 [ROS 2 Humble Desktop](https://docs.ros.org/en/humble/Installation/Ubuntu-Install-Debs.html) 后，在仓库根目录运行：
+环境为 Ubuntu 22.04 和 ROS 2 Humble。安装 ROS 2 Humble Desktop 后，在仓库根目录运行：
 
 ```bash
 sudo apt update
@@ -79,6 +86,10 @@ ros2 run hello_moveit hello_moveit
 
 在 **RvizVisualToolsGui** 中按 **Next** 触发规划，规划成功后再按 **Next** 执行。
 
-## 来源
+## 参考资料
 
-示例源码基于 MoveIt 2 教程，保留了上游 BSD 3-Clause 许可文本。 [MoveIt 2 Tutorials](https://github.com/moveit/moveit2_tutorials) · [上游许可](LICENSE-MOVEIT-TUTORIALS.txt)
+- MoveIt 工作空间配置及源码构建。 [Getting Started](https://moveit.picknik.ai/humble/doc/tutorials/getting_started/getting_started.html) · [ROS 2 Humble Desktop 安装文档](https://docs.ros.org/en/humble/Installation/Ubuntu-Install-Debs.html)
+- RViz 轨迹可视化和加入碰撞物体。 [Visualizing in RViz](https://moveit.picknik.ai/humble/doc/tutorials/visualizing_in_rviz/visualizing_in_rviz.html) · [Planning Around Objects](https://moveit.picknik.ai/humble/doc/tutorials/planning_around_objects/planning_around_objects.html)
+- MTC 抓放阶段与任务组织。 [Pick and Place with MoveIt Task Constructor](https://moveit.picknik.ai/humble/doc/tutorials/pick_and_place_with_moveit_task_constructor/pick_and_place_with_moveit_task_constructor.html)
+
+示例源码基于 MoveIt 2 教程，保留上游 BSD 3-Clause 许可和版权声明。 [MoveIt 2 Tutorials](https://github.com/moveit/moveit2_tutorials) · [上游许可](LICENSE-MOVEIT-TUTORIALS.txt)
